@@ -70,7 +70,7 @@
     </div>
     <div class="separator"></div>
     <div class="" style="display: flex;">
-
+        <button onclick="loaddemo()" style="width:fit-content">Load „Он тебя целует - Ruki Vverh”</button>
         <label>Choose a song: <input type="file" id="file" accept="audio/*" /></label>
         <audio id="audio" controls></audio>
     </div>
@@ -85,7 +85,6 @@
     <br>
     <script>
         const file = document.getElementById("file")
-
         const audio = document.getElementById("audio")
         const canvas = document.getElementById("canvas")
         const ctx = canvas.getContext("2d")
@@ -101,9 +100,9 @@
             fqsoutput.textContent = fqslider.value;
         }
         fqwarn.hidden = true;
-        frslider.value = 15;
-        fqslider.value = 400;
-        fqslider.max = 200;
+        frslider.value = 5;
+        fqslider.value = 700;
+        fqslider.max = 1000;
         init()
 
 
@@ -111,6 +110,10 @@
             if (!file.files.length) return;
 
             audio.src = URL.createObjectURL(file.files[0])
+        }
+        function loaddemo() {
+            audio.src = "vverh.opus"
+
         }
 
         let audioCtx, analyzer, data, bp, binHZ;
