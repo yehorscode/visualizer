@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizer</title>
+    <style>
+        body {
+            background-color: black;
+            color: white;
+            /* font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif; */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            display: flex;
+        }
+
+        div {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bslider {
+            width: 50%;
+        }
+
+        .mb10 {
+            margin-bottom: 10px;
+        }
+
+        .separator {
+            width: 50%;
+            background-color: white;
+            height: 2px;
+            margin-top: 15px;
+            margin-bottom: 15px;
+            opacity: 50%;
+        }
+
+        input {
+            margin-left: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- <span id="ddata"></span> -->
+    <span style="font-size: 50px;margin-bottom: 5px;">Visualizer</span>
+    <div class="">
+        <div class="mb10"><label>Hz range to play<input class="bslider" type="range" min="50" max="15000" id="fqs"><span
+                    id="ofqs"></span></label>
+            <span>Set frequency range to: <button onclick="setFqs(1,300)">1-300</button> <button
+                    onclick="setFqs(1,500)">1-500</button> <button onclick="setFqs(500,1000)">500-1000</button> <button
+                    onclick="setFqs(1000,5000)">1000-5000</button> <button onclick="setFqs(1,16000)">FULL
+                    SPECTRUM</button></span>
+            <span>The further you push the bar - the higher the sound becomes</span>
+            <span style="color:red" id="fqwarn">WARNING: at the frequency you chose the sound may become too high and
+                may cause harm! be cautious! don't play on overly loud volumes for extended periodes of time!</span>
+        </div>
+
+        <div class="">
+
+            <label>Width of played range<input class="bslider" type="range" min="1" max="30" id="frs"><span
+                    id="ofrs"></span></label>
+        </div>
+    </div>
+    <div class="separator"></div>
+    <div class="" style="display: flex;">
+
+        <label>Choose a song: <input type="file" id="file" accept="audio/*" /></label>
+        <audio id="audio" controls></audio>
+    </div>
+    <div class="separator"></div>
+    <div class="">
+        <span style="opacity:40%;font-size: 15px;margin-bottom: 3px;">Tip! try dragging around the sliders to alter the
+            sound</span>
+        <span>This is what you hear right now:</span>
+        <canvas id="canvas" width="1920" height="200"></canvas>
+    </div>
+
+    <br>
+    <script>
+        const file = document.getElementById("file")
+
+        const audio = document.getElementById("audio")
+        const canvas = document.getElementById("canvas")
+        const ctx = canvas.getContext("2d")
+        const h = canvas.height;
+        const w = canvas.width;
+        const fqslider = document.getElementById("fqs")
+        const fqsoutput = document.getElementById("ofqs")
+        const frslider = document.getElementById("frs")
+        const frsoutput = document.getElementById("ofrs")
+        const fqwarn = document.getElementById("fqwarn")
+        function init() {
+            frsoutput.textContent = frslider.value;
+            fqsoutput.textContent = fqslider.value;
+        }
+        fqwarn.hidden = true;
+        frslider.value = 15;
+        fqslider.value = 400;
+        fqslider.max = 200;
+        init()
+
+
+        file.onchange = () => {
+            if (!file.files.length) return;
+
+            audio.src = URL.createObjectURL(file.files[0])
+        }
+
+        let audioCtx, analyzer, data, bp, binHZ;
+        let drawing = false;
+        function reconnectAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+
+                const source = audioCtx.createMediaElementSource(audio)
+                analyzer = audioCtx.createAnalyser()
+
+                // source.connect(analyzer)
+                // analyzer.connect(audioCtx.destination)
+
+                analyzer.fftSize = 4096;
+
+                data = new Uint8Array(analyzer.frequencyBinCount);
+                bp = audioCtx.createBiquadFilter();
+                bp.type = "bandpass"
+                bp.frequency.value = fqslider.value;
+                bp.Q.value = frslider.value;
+                binHz = audioCtx.sampleRate / analyzer.fftSize;
+
+                source.connect(bp);
+                bp.connect(audioCtx.destination);
+                bp.connect(analyzer)
+
+
+            }
+            audioCtx.resume();
+        }
+        function startDrawing() {
+            if (drawing) return
+            drawing = true;
+            draw();
+        }
+        fqslider.oninput = () => {
+            fqsoutput.textContent = fqslider.value
+            if (bp) bp.frequency.value = fqslider.value
+            if (fqslider.value > 2000) {
+                fqwarn.hidden = false
+            }
+            else {
+                fqwarn.hidden = true
+            }
+        }
+        frslider.oninput = () => {
+            frsoutput.textContent = frslider.value;
+            if (bp) bp.Q.value = frslider.value;
+        }
+
+        audio.onplay = () => {
+            reconnectAudio()
+            startDrawing()
+        }
+        audio.onpause = () => {
+            drawing = false;
+        }
+
+        function draw() {
+            analyzer.getByteFrequencyData(data);
+            ctx.clearRect(0, 0, w, h)
+            ctx.fillStyle = "white"
+            const barWidth = w / data.length
+            for (let i = 0; i < data.length; i++) {
+                const height = data[i]
+                ctx.fillRect(i * barWidth, h - height, barWidth, height)
+            }
+
+
+            if (drawing) requestAnimationFrame(draw);
+        }
+        function setFqs(min, max) {
+            fqslider.min = min;
+            fqslider.max = max;
+            if (bp.frequency.value > max) {
+                bp.frequency.value = max;
+                fqslider.value = max;
+                init()
+            }
+            else if (bp.frequency.value < min) {
+                bp.frequency.value = min;
+                fqslider.value = min;
+                init()
+            }
+        }
+
+
+    </script>
+</body>
+
+</html>
